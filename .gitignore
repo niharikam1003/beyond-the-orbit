@@ -1,0 +1,31 @@
+# Dependencies
+/node_modules/
+
+# Next.js build output
+/.next/
+/.next_backup/
+/next-build/
+/.next-workspace/
+/vercel-output/
+/out/
+
+# Local environment variables and credentials
+.env*
+!.env.example
+
+# Vercel project state
+.vercel/
+
+# Temporary test profiles and browser artifacts
+/.origin-check-*/
+/.origin-test-*/
+/planet-test-profile/
+/Microsoft/
+
+# Local TypeScript and runtime artifacts
+*.tsbuildinfo
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+coverage/
