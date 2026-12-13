@@ -8,6 +8,9 @@ export type CertificationRecord = {
   name: string;
   issuer: string;
   issueDate: string;
+  category?: string;
+  platform?: string;
+  credentialId?: string;
   credentialLink: string;
   imageUrl?: string;
 };

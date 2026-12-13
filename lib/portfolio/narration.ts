@@ -44,7 +44,9 @@ export function publishedNarration(content: PortfolioContent, planet: Planet) {
     ]),
     command: () => experience.map((item) => sentence(item.title, item.organization && item.organization !== item.title ? item.organization : undefined, item.role, item.date, item.mode, item.summary, ...item.details)),
     innovation: () => projects.map((project) => sentence(project.title, project.date, project.overview, list("Technologies", project.technologies), list("Features", project.features), project.purpose, project.contribution, project.learning)),
-    certifications: () => certifications.map((item) => sentence(item.name, item.issuer, item.issueDate)),
+    certifications: () => certifications.map((item) => sentence(item.name, item.issuer,
+      item.issueDate && "Issued " + item.issueDate, item.category,
+      item.platform && "Platform " + item.platform, item.credentialId && "Credential ID " + item.credentialId)),
   };
   return sections[planet]().filter(Boolean).flatMap(segments);
 }

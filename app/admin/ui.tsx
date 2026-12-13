@@ -26,7 +26,7 @@ const empty: Record<Exclude<Section, "about">, Entry> = {
   experience: { organization: "", designation: "", joiningDate: "", endDate: "", workMode: "", responsibilities: "" },
   projects: { name: "", description: "", technologies: "", projectLink: "", githubLink: "" },
   skills: { name: "", category: "", proficiency: "" },
-  certifications: { name: "", issuer: "", issueDate: "", credentialLink: "", imageUrl: "" },
+  certifications: { name: "", issuer: "", issueDate: "", category: "", platform: "", credentialId: "", credentialLink: "", imageUrl: "" },
   research: { title: "", objective: "", tools: "", technologies: "", status: "" },
 };
 const split = (value: string) => value.split(/[,\n]/).map((part) => part.trim()).filter(Boolean);
@@ -45,7 +45,7 @@ function readEntries(content: PortfolioContent, section: Exclude<Section, "about
   });
   if (section === "projects") return content.projects.map((item) => ({ __id: item.id, name: item.title, description: item.overview, technologies: join(item.technologies), projectLink: asString((item as unknown as Entry).projectLink), githubLink: asString((item as unknown as Entry).githubLink) }));
   if (section === "skills") return content.skills.flatMap((category) => category.skills.map((skill) => ({ __id: skill.id, name: skill.name, category: category.name, proficiency: asString((skill as unknown as Entry).proficiency) })));
-  if (section === "certifications") return content.certifications.map((item) => ({ __id: item.id, name: item.name, issuer: item.issuer, issueDate: item.issueDate, credentialLink: item.credentialLink, imageUrl: item.imageUrl ?? "" }));
+  if (section === "certifications") return content.certifications.map((item) => ({ __id: item.id, name: item.name, issuer: item.issuer, issueDate: item.issueDate, category: item.category ?? "", platform: item.platform ?? "", credentialId: item.credentialId ?? "", credentialLink: item.credentialLink, imageUrl: item.imageUrl ?? "" }));
   return content.research.map((item) => ({ __id: item.id, title: item.title, objective: item.summary, tools: asString((item as unknown as Entry).tools) || researchMeta(item.details, "Tools"), technologies: asString((item as unknown as Entry).technologies) || researchMeta(item.details, "Technologies"), status: asString((item as unknown as Entry).status) || researchMeta(item.details, "Status") }));
 }
 function writeEntries(content: PortfolioContent, section: Exclude<Section, "about">, entries: Entry[]): PortfolioContent {
@@ -66,7 +66,11 @@ function writeEntries(content: PortfolioContent, section: Exclude<Section, "abou
           return { ...(old ?? { id: `${entry.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${crypto.randomUUID().slice(0, 6)}`, summary: entry.name, details: entry.name, use: entry.name, relatedProjects: [] }), name: entry.name, proficiency: entry.proficiency } as typeof content.skills[number]["skills"][number]; }) };
     }) };
   }
-  if (section === "certifications") return { ...content, certifications: entries.map((entry) => ({ id: entry.__id || crypto.randomUUID(), name: entry.name, issuer: entry.issuer, issueDate: entry.issueDate, credentialLink: entry.credentialLink, ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}) })) };
+  if (section === "certifications") return { ...content, certifications: entries.map((entry) => ({ id: entry.__id || crypto.randomUUID(), name: entry.name, issuer: entry.issuer, issueDate: entry.issueDate,
+    ...(entry.category ? { category: entry.category } : {}),
+    ...(entry.platform ? { platform: entry.platform } : {}),
+    ...(entry.credentialId ? { credentialId: entry.credentialId } : {}),
+    credentialLink: entry.credentialLink, ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}) })) };
   return { ...content, research: entries.map((entry) => {
     const old = content.research.find((item) => item.id === entry.__id) ?? { id: crypto.randomUUID(), title: "", summary: "", details: "" };
     const extras = [entry.tools && `Tools: ${entry.tools}`, entry.technologies && `Technologies: ${entry.technologies}`, entry.status && `Status: ${entry.status}`].filter(Boolean).join("\n");
@@ -79,7 +83,7 @@ const fields: Record<Exclude<Section, "about">, Array<{ name: string; label: str
   experience: [{ name: "organization", label: "Organization name" }, { name: "designation", label: "Designation" }, { name: "joiningDate", label: "Joining date" }, { name: "endDate", label: "End date (optional)" }, { name: "workMode", label: "Work mode", kind: "select", options: ["On-site", "Hybrid", "Remote", ""] }, { name: "responsibilities", label: "Responsibilities / work description", kind: "textarea" }],
   projects: [{ name: "name", label: "Project name" }, { name: "description", label: "Short description", kind: "textarea" }, { name: "technologies", label: "Technologies used (comma separated)" }, { name: "projectLink", label: "Project link (optional)" }, { name: "githubLink", label: "GitHub link (optional)" }],
   skills: [{ name: "name", label: "Skill name" }, { name: "category", label: "Category" }, { name: "proficiency", label: "Proficiency (optional)" }],
-  certifications: [{ name: "name", label: "Certificate name" }, { name: "issuer", label: "Issuing organization" }, { name: "issueDate", label: "Issue date" }, { name: "credentialLink", label: "Credential link" }, { name: "imageUrl", label: "Certificate image URL (optional)" }],
+  certifications: [{ name: "name", label: "Certificate name" }, { name: "issuer", label: "Issuing organization" }, { name: "issueDate", label: "Issue date" }, { name: "category", label: "Category" }, { name: "platform", label: "Platform" }, { name: "credentialId", label: "Credential ID" }, { name: "credentialLink", label: "Credential link" }, { name: "imageUrl", label: "Certificate image URL (optional)" }],
   research: [{ name: "title", label: "Research title" }, { name: "objective", label: "Objective", kind: "textarea" }, { name: "tools", label: "Tools used" }, { name: "technologies", label: "Technologies" }, { name: "status", label: "Project status", kind: "select", options: ["Planned", "In progress", "Completed", "Published"] }],
 };
 
@@ -94,6 +98,16 @@ export function PortfolioEditor({ initialContent, email }: { initialContent: Por
   function setContactValue(key: ContactChannel, value: string) { setAbout((current) => ({ ...current, contact: { ...current.contact, [key]: { ...current.contact[key], value } } })); }
   function setContactVisibility(key: ContactChannel, visible: boolean) { setAbout((current) => ({ ...current, contact: { ...current.contact, [key]: { ...current.contact[key], visible } } })); }
   function commitEntry() {
+    if (section === "certifications") {
+      const normalize = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+      if (entries.some((item, index) => index !== editing && normalize(item.issuer) === normalize(entry.issuer) &&
+        ((normalize(item.name) === normalize(entry.name) && normalize(item.issueDate) === normalize(entry.issueDate)) ||
+          (normalize(entry.credentialId) && normalize(item.credentialId) === normalize(entry.credentialId))))) {
+        setError(true);
+        setMessage("This credential is already listed. Edit the existing entry instead.");
+        return;
+      }
+    }
     const next = entries.slice(); if (editing === -1) next.push({ ...entry, __id: crypto.randomUUID() }); else if (editing !== null) next[editing] = entry;
     setContent(writeEntries(content, section as Exclude<Section, "about">, next)); setEditing(null); setEntry({}); setMessage("Entry added to this draft. Save changes to publish it."); setError(false);
   }
