@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -112,10 +114,9 @@ function ProjectPreview({ project }: { project: InnovationProject }) {
   );
 }
 
-export function InnovationExperience({ active, onReturn, projects = innovationProjects }: { active: boolean; onReturn: () => void; projects?: InnovationProject[] }) {
+export function InnovationExperience({ active, onReturn, companion, projects = innovationProjects }: { active: boolean; onReturn: () => void; companion?: ReactNode; projects?: InnovationProject[] }) {
   const safeProjects = projects;
-  if (!safeProjects.length) return null;
-  const [selectedId, setSelectedId] = useState(safeProjects[0].id);
+  const [selectedId, setSelectedId] = useState(safeProjects[0]?.id ?? "");
   const [caseStudyId, setCaseStudyId] = useState<string | null>(null);
   const [caseStudyOpen, setCaseStudyOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
@@ -154,6 +155,7 @@ export function InnovationExperience({ active, onReturn, projects = innovationPr
       <div className="innovation-atmosphere" aria-hidden="true" />
       <header className="innovation-header">
         <a className="innovation-wordmark" href="#innovation-home" aria-label="Innovation lab home"><span>I</span> INNOVATION / PROJECT LAB</a>
+        {companion}
         <button className="innovation-return" type="button" onClick={returnToGalaxy}><span aria-hidden="true">←</span> RETURN TO GALAXY</button>
       </header>
 
@@ -164,6 +166,7 @@ export function InnovationExperience({ active, onReturn, projects = innovationPr
           <p>Selected project work, presented as interactive holographic models.</p>
         </div>
 
+        {selected ? <>
         <div className="innovation-gallery">
           <section className="innovation-preview-column" aria-label={`${selected.title} three-dimensional preview`}>
             <ProjectPreview project={selected} />
@@ -190,6 +193,7 @@ export function InnovationExperience({ active, onReturn, projects = innovationPr
           </section>
         </div>
         <p className="innovation-lab-note">3D MODELS ARE VISUAL INTERPRETATIONS OF THE PROJECTS.</p>
+        </> : <p>No projects have been published yet.</p>}
       </main>
 
       {caseStudy && (

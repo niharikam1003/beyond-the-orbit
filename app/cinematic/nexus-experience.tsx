@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -136,14 +138,12 @@ function NexusScene({ categoryId }: { categoryId: string }) {
   );
 }
 
-export function NexusExperience({ active, onReturn, categories = nexusCategories }: { active: boolean; onReturn: () => void; categories?: NexusCategory[] }) {
-  const safeCategories = categories;
-  if (!safeCategories.length) return null;
-  const [categoryId, setCategoryId] = useState(safeCategories[0].id);
-  const [skillId, setSkillId] = useState(safeCategories[0].skills[0]?.id ?? "");
+export function NexusExperience({ active, onReturn, companion, categories = nexusCategories }: { active: boolean; onReturn: () => void; companion?: ReactNode; categories?: NexusCategory[] }) {
+  const safeCategories = useMemo(() => categories.filter((item) => item.skills.length), [categories]);
+  const [categoryId, setCategoryId] = useState(safeCategories[0]?.id ?? "");
+  const [skillId, setSkillId] = useState(safeCategories[0]?.skills[0]?.id ?? "");
   const category = useMemo(() => safeCategories.find((item) => item.id === categoryId) ?? safeCategories[0], [safeCategories, categoryId]);
-  const skill = category.skills.find((item) => item.id === skillId) ?? category.skills[0];
-  if (!skill) return null;
+  const skill = category?.skills.find((item) => item.id === skillId) ?? category?.skills[0];
 
   const chooseCategory = (nextCategoryId: string) => {
     const nextCategory = safeCategories.find((item) => item.id === nextCategoryId);
@@ -157,6 +157,7 @@ export function NexusExperience({ active, onReturn, categories = nexusCategories
       <div className="nexus-atmosphere" aria-hidden="true" />
       <header className="nexus-header">
         <a className="nexus-wordmark" href="#nexus-home" aria-label="Nexus skills home"><span>N</span> NEXUS / SKILLS</a>
+        {companion}
         <button className="nexus-return" type="button" onClick={onReturn}><span aria-hidden="true">←</span> RETURN TO GALAXY</button>
       </header>
 
@@ -167,6 +168,7 @@ export function NexusExperience({ active, onReturn, categories = nexusCategories
           <p>Tools, languages, and methods across my technology orbit.</p>
         </div>
 
+        {category && skill ? <>
         <nav className="nexus-categories" aria-label="Skill categories">
           {safeCategories.map((item) => (
             <button key={item.id} type="button" aria-pressed={category.id === item.id} className={category.id === item.id ? "is-selected" : ""} onClick={() => chooseCategory(item.id)}>
@@ -228,6 +230,7 @@ export function NexusExperience({ active, onReturn, categories = nexusCategories
             <span className="nexus-detail-coordinate">NEXUS ARCHIVE · {skill.id.toUpperCase()}</span>
           </aside>
         </div>
+        </> : <p>No skills have been published yet.</p>}
       </main>
     </section>
   );

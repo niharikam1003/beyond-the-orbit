@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { gsap } from "gsap";
 import * as THREE from "three";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { destinations, planetPositionAt, PlanetaryField, type PlanetDestination } from "./planet-field";
 import { OriginExperience } from "./origin-experience";
 import { NexusExperience } from "./nexus-experience";
@@ -12,10 +12,14 @@ import { InnovationExperience } from "./innovation-experience";
 import type { PortfolioContent } from "../../lib/portfolio/types";
 import { CertificationsExperience } from "./certifications-experience";
 
-type FlightProgress = {
+import { AstronautFlight, PlanetCompanion } from "./astronaut-companion";
+import { NebulaVoyager, type VoyagerFlight } from "./nebula-voyager";
+import { astronautReducer, greetings, hostContext, initialHostState, landings, recordUniverseEntry, type HostState, type HostSpeech, type Planet, type Visit } from "./astronaut-controller";
+
+type FlightProgress = VoyagerFlight & {
+  cameraBlend: number;
   stars: number;
   galaxy: number;
-  shipZ: number;
   cameraX: number;
   cameraY: number;
   cameraZ: number;
@@ -131,231 +135,9 @@ function Galaxy({ progress }: { progress: React.MutableRefObject<FlightProgress>
   );
 }
 
-function CockpitLight() {
-  const pulse = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (pulse.current) {
-      const material = pulse.current.material as THREE.MeshStandardMaterial;
-      material.emissiveIntensity = 1.3 + Math.sin(clock.elapsedTime * 2.1) * 0.38;
-    }
-  });
-  return (
-    <group position={[0, -0.39, 1.12]}>
-      <mesh ref={pulse} position={[0, 0, 0]}>
-        <boxGeometry args={[0.84, 0.07, 0.14]} />
-        <meshStandardMaterial color="#7b4bc9" emissive="#9b58ff" emissiveIntensity={1.5} metalness={0.35} roughness={0.25} />
-      </mesh>
-      {[-0.28, -0.08, 0.12, 0.32].map((x, index) => (
-        <mesh key={x} position={[x, 0.09, 0.04]}>
-          <boxGeometry args={[0.08, 0.11 + (index % 2) * 0.05, 0.04]} />
-          <meshBasicMaterial color={index % 2 ? "#a66bff" : "#66d5ff"} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** Temporary, procedural 3D astronaut. Replace with a rigged GLB when one is supplied. */
-function AstronautPlaceholder({ progress }: { progress: React.MutableRefObject<FlightProgress> }) {
-  const body = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (body.current) {
-      body.current.position.y = 0.02 + Math.sin(clock.elapsedTime * 1.35) * 0.025;
-      body.current.rotation.x = Math.sin(clock.elapsedTime * 0.8) * 0.012 - progress.current.entered * 0.055;
-      body.current.rotation.z = Math.sin(clock.elapsedTime * 0.55) * 0.01 + progress.current.entered * 0.035;
-    }
-  });
-  return (
-    <group ref={body} position={[0, -0.04, 0.3]} scale={0.32}>
-      <mesh position={[0, 0.23, -0.4]}>
-        <boxGeometry args={[0.74, 0.22, 0.22]} />
-        <meshStandardMaterial color="#665c76" metalness={0.45} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.48, -0.42]}>
-        <sphereGeometry args={[0.36, 24, 18]} />
-        <meshStandardMaterial color="#71677e" metalness={0.3} roughness={0.68} />
-      </mesh>
-      <mesh position={[0, -0.36, -0.37]}>
-        <boxGeometry args={[0.68, 0.2, 0.3]} />
-        <meshStandardMaterial color="#554b63" metalness={0.3} roughness={0.64} />
-      </mesh>
-      <mesh position={[0, -0.05, 0]} castShadow>
-        <capsuleGeometry args={[0.33, 0.53, 5, 12]} />
-        <meshStandardMaterial color="#e9e6f0" metalness={0.48} roughness={0.32} />
-      </mesh>
-      <mesh position={[0, 0.07, -0.29]}>
-        <boxGeometry args={[0.46, 0.48, 0.24]} />
-        <meshStandardMaterial color="#bdb8ca" metalness={0.6} roughness={0.37} />
-      </mesh>
-      <mesh position={[0, 0.48, 0.1]} castShadow>
-        <sphereGeometry args={[0.43, 28, 20]} />
-        <meshStandardMaterial color="#f7f4ff" metalness={0.24} roughness={0.2} />
-      </mesh>
-      <mesh position={[0, 0.47, 0.47]} scale={[0.34, 0.27, 0.11]}>
-        <sphereGeometry args={[1, 28, 18]} />
-        <meshPhysicalMaterial color="#4b247a" emissive="#32145b" emissiveIntensity={0.45} metalness={0.65} roughness={0.12} clearcoat={1} clearcoatRoughness={0.08} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * 0.36, -0.23, 0.05]} rotation={[0, 0, side * -0.2]}>
-          <mesh position={[0, -0.18, 0]}>
-            <capsuleGeometry args={[0.115, 0.38, 4, 8]} />
-            <meshStandardMaterial color="#e7e3ed" metalness={0.34} roughness={0.42} />
-          </mesh>
-          <mesh position={[0, -0.03, 0.1]}>
-            <boxGeometry args={[0.19, 0.12, 0.12]} />
-            <meshStandardMaterial color="#9a72d6" metalness={0.35} roughness={0.35} />
-          </mesh>
-        </group>
-      ))}
-      {[-1, 1].map((side) => (
-        <group key={`leg-${side}`} position={[side * 0.19, -0.48, 0.03]}>
-          <mesh position={[0, -0.08, 0.27]} rotation={[Math.PI / 2, 0, 0]}>
-            <capsuleGeometry args={[0.14, 0.34, 5, 12]} />
-            <meshStandardMaterial color="#ddd9e4" metalness={0.3} roughness={0.44} />
-          </mesh>
-          <mesh position={[0, -0.31, 0.46]}>
-            <capsuleGeometry args={[0.12, 0.28, 5, 12]} />
-            <meshStandardMaterial color="#ded9e5" metalness={0.34} roughness={0.4} />
-          </mesh>
-          <mesh position={[0, -0.48, 0.52]}>
-            <boxGeometry args={[0.23, 0.14, 0.31]} />
-            <meshStandardMaterial color="#8f73b8" metalness={0.42} roughness={0.3} />
-          </mesh>
-        </group>
-      ))}
-      {[-1, 1].map((side) => (
-        <mesh key={`arm-rest-${side}`} position={[side * 0.47, -0.35, 0.25]}>
-          <boxGeometry args={[0.22, 0.1, 0.42]} />
-          <meshStandardMaterial color="#aaa3b5" metalness={0.58} roughness={0.36} />
-        </mesh>
-      ))}
-      <mesh position={[0.25, -0.07, 0.25]}>
-        <boxGeometry args={[0.09, 0.18, 0.035]} />
-        <meshBasicMaterial color="#b889ff" toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-
-function Spaceship({ progress }: { progress: React.MutableRefObject<FlightProgress> }) {
-  const ship = useRef<THREE.Group>(null);
-  const engines = useRef<THREE.Group>(null);
-  const { size } = useThree();
-  useFrame(({ clock }) => {
-    if (ship.current) {
-      const compact = size.width < 700;
-      ship.current.position.z = progress.current.shipZ;
-      ship.current.position.x = compact ? 1.18 : 2.05;
-      ship.current.position.y = (compact ? 0.62 : -0.18) + Math.sin(clock.elapsedTime * 1.15) * 0.045;
-      ship.current.scale.setScalar(compact ? 0.72 : 1.08);
-      ship.current.rotation.x = Math.sin(clock.elapsedTime * 0.3) * 0.012;
-      ship.current.rotation.y = Math.sin(clock.elapsedTime * 0.42) * 0.035;
-      ship.current.rotation.z = Math.sin(clock.elapsedTime * 0.35) * 0.018;
-    }
-    if (engines.current) engines.current.scale.setScalar(0.86 + (Math.sin(clock.elapsedTime * 7) + 1) * 0.08);
-  });
-  return (
-    <group ref={ship} position={[2.05, -0.18, -25]} scale={1.08}>
-      {/* Faceted silver hull, tapering forward through the glass cockpit. */}
-      <mesh position={[0, 0, -0.08]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-        <coneGeometry args={[0.7, 3.25, 12, 1]} />
-        <meshStandardMaterial color="#aeb0bd" metalness={0.9} roughness={0.23} />
-      </mesh>
-      <mesh position={[0, 0.03, 0.78]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.78]}>
-        <coneGeometry args={[0.31, 1.05, 12, 1]} />
-        <meshStandardMaterial color="#d7d5e1" metalness={0.88} roughness={0.2} />
-      </mesh>
-      {/* Canopy frame and smoked violet glass reveal the compact pilot cabin. */}
-      <mesh position={[0, 0.18, 0.43]} scale={[0.78, 0.59, 0.82]}>
-        <sphereGeometry args={[0.72, 32, 22]} />
-        <meshPhysicalMaterial color="#7652a7" emissive="#321853" emissiveIntensity={0.25} transparent opacity={0.42} roughness={0.1} metalness={0.42} clearcoat={1} clearcoatRoughness={0.05} />
-      </mesh>
-      <mesh position={[0, 0.18, 0.43]} scale={[0.8, 0.61, 0.84]}>
-        <torusGeometry args={[0.68, 0.052, 12, 48]} />
-        <meshStandardMaterial color="#d9d8e2" metalness={0.96} roughness={0.18} emissive="#241936" />
-      </mesh>
-      <mesh position={[0, 0.09, 0.16]} rotation={[0.22, 0, 0]}>
-        <boxGeometry args={[0.08, 0.52, 0.06]} />
-        <meshStandardMaterial color="#dad9e4" metalness={0.94} roughness={0.19} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group key={`hull-detail-${side}`}>
-          <mesh position={[side * 0.49, 0.12, -0.46]} rotation={[0, 0, side * -0.22]}>
-            <boxGeometry args={[0.075, 0.52, 1.28]} />
-            <meshStandardMaterial color="#d8d6e0" metalness={0.96} roughness={0.2} />
-          </mesh>
-          <mesh position={[side * 0.78, 0.12, 0.38]} rotation={[0, 0, side * -0.22]}>
-            <boxGeometry args={[0.07, 0.56, 0.68]} />
-            <meshStandardMaterial color="#c5c1d0" metalness={0.94} roughness={0.22} />
-          </mesh>
-          <mesh position={[side * 0.52, 0.34, -1.12]} rotation={[0, 0, side * -0.2]}>
-            <boxGeometry args={[0.36, 0.035, 0.055]} />
-            <meshBasicMaterial color="#b68cff" toneMapped={false} />
-          </mesh>
-          <mesh position={[side * 0.68, -0.23, -0.83]} rotation={[0, 0, side * -0.2]}>
-            <boxGeometry args={[0.16, 0.04, 0.46]} />
-            <meshStandardMaterial color="#4b3a62" metalness={0.86} roughness={0.24} />
-          </mesh>
-          <mesh position={[side * 0.24, -0.32, -0.42]}>
-            <boxGeometry args={[0.16, 0.035, 0.7]} />
-            <meshStandardMaterial color="#d6d2df" metalness={0.9} roughness={0.22} />
-          </mesh>
-          <mesh position={[side * 0.84, 0.08, 0.13]} rotation={[0, 0, side * 0.26]}>
-            <boxGeometry args={[0.045, 0.34, 0.82]} />
-            <meshPhysicalMaterial color="#6d49a3" emissive="#6334a2" emissiveIntensity={1.15} metalness={0.4} roughness={0.3} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, -0.15, -1.3]} rotation={[0, 0, 0]}>
-        <boxGeometry args={[0.9, 0.12, 0.18]} />
-        <meshStandardMaterial color="#3c3449" metalness={0.87} roughness={0.2} />
-      </mesh>
-      <mesh position={[0, -0.08, 1.17]}>
-        <sphereGeometry args={[0.13, 16, 12]} />
-        <meshBasicMaterial color="#d7c3ff" toneMapped={false} />
-      </mesh>
-      <group position={[0, 0.05, 0.36]}>
-        <mesh position={[0, -0.16, -0.1]}>
-          <boxGeometry args={[0.34, 0.07, 0.42]} />
-          <meshStandardMaterial color="#aaa6b5" metalness={0.85} roughness={0.27} />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <mesh key={`console-${side}`} position={[side * 0.25, -0.13, 0.03]} rotation={[0.12, 0, side * -0.18]}>
-            <boxGeometry args={[0.12, 0.04, 0.24]} />
-            <meshBasicMaterial color={side < 0 ? "#b790ff" : "#83d8eb"} toneMapped={false} />
-          </mesh>
-        ))}
-      </group>
-      <AstronautPlaceholder progress={progress} />
-      <CockpitLight />
-      <group ref={engines}>
-      {[-1, 1].map((side) => (
-        <group key={`engine-${side}`} position={[side * 0.42, -0.12, -1.66]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.22, 0.29, 0.52, 20]} />
-            <meshStandardMaterial color="#5b5865" metalness={0.94} roughness={0.22} />
-          </mesh>
-          <mesh>
-            <torusGeometry args={[0.22, 0.035, 10, 28]} />
-            <meshStandardMaterial color="#d2cde0" metalness={0.92} roughness={0.18} />
-          </mesh>
-          <mesh position={[0, 0, -0.19]} rotation={[-Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[0.19, 0.72, 20, 1]} />
-            <meshBasicMaterial color="#9d5cff" transparent opacity={0.18} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, 0, -0.13]} rotation={[-Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[0.11, 0.56, 20, 1]} />
-            <meshBasicMaterial color="#d7bdff" transparent opacity={0.56} blending={THREE.AdditiveBlending} depthWrite={false} />
-          </mesh>
-          <pointLight position={[0, 0, -0.23]} color="#a663ff" intensity={2.4} distance={3.5} />
-        </group>
-      ))}
-      </group>
-    </group>
-  );
-}
-
-function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, reducedMotion }: {
+function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, reducedMotion, host, travel }: {
+  travel: React.RefObject<{ approach: number }>;
+  host: HostState;
   progress: React.MutableRefObject<FlightProgress>;
   pointer: React.MutableRefObject<{ x: number; y: number }>;
   orbit: React.MutableRefObject<OrbitState>;
@@ -366,10 +148,15 @@ function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, 
   reducedMotion: boolean;
 }) {
   const { camera } = useThree();
+  const ship = useRef<THREE.Group>(null);
+  const introPosition = useRef(new THREE.Vector3());
+  const introFocus = useRef(new THREE.Vector3());
   const desired = useRef(new THREE.Vector3());
   const lookAt = useRef(new THREE.Vector3());
   useFrame((_, delta) => {
     const p = progress.current;
+    introPosition.current.set(p.cameraX + pointer.current.x * 0.48, p.cameraY - pointer.current.y * 0.32, p.cameraZ);
+    introFocus.current.set(p.focusX, p.focusY, p.focusZ);
     if (mode === "explore") {
       const view = orbit.current;
       const sinPhi = Math.sin(view.phi);
@@ -378,12 +165,13 @@ function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, 
         view.focusY + view.distance * Math.cos(view.phi),
         view.focusZ + view.distance * sinPhi * Math.cos(view.theta),
       );
-      lookAt.current.set(view.focusX, view.focusY, view.focusZ);
+      lookAt.current.set(view.focusX, view.focusY, view.focusZ).lerp(introFocus.current, 1 - p.cameraBlend);
+      desired.current.lerp(introPosition.current, 1 - p.cameraBlend);
     } else {
-      desired.current.set(p.cameraX + pointer.current.x * 0.48, p.cameraY - pointer.current.y * 0.32, p.cameraZ);
-      lookAt.current.set(p.focusX, p.focusY, p.focusZ);
+      desired.current.copy(introPosition.current);
+      lookAt.current.copy(introFocus.current);
     }
-    camera.position.lerp(desired.current, 1 - Math.exp(-delta * 4));
+    camera.position.lerp(desired.current, reducedMotion ? 1 : 1 - Math.exp(-delta * 5));
     camera.lookAt(lookAt.current);
   });
   return (
@@ -398,20 +186,29 @@ function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, 
       <StarLayer count={1900} radius={38} size={0.045} progress={progress} peakOpacity={0.9} />
       <StarLayer count={300} radius={22} size={0.025} progress={progress} peakOpacity={0.46} color="#b99bff" />
       <Galaxy progress={progress} />
-      <Spaceship progress={progress} />
+      <NebulaVoyager flight={progress} anchor={ship} reducedMotion={reducedMotion} lowQuality={lowQuality} />
+      <AstronautFlight ship={ship} flight={progress} travel={travel} host={host} pointer={pointer} reducedMotion={reducedMotion} />
       {mode === "explore" && <PlanetaryField progress={progress} onSelect={onSelect} onFocus={onFocus} lowQuality={lowQuality} reducedMotion={reducedMotion} />}
     </>
   );
 }
 
 export default function CinematicIntro({ portfolioContent }: { portfolioContent: PortfolioContent }) {
-  const progress = useRef<FlightProgress>({ stars: 0, galaxy: 0, shipZ: -25, cameraX: 0, cameraY: 0, cameraZ: 15, focusX: 1.1, focusY: 0.1, focusZ: 0.55, title: 0, entered: 0 });
+  const progress = useRef<FlightProgress>({ stars: 0, galaxy: 0, shipZ: -25, cameraX: 0, cameraY: 0, cameraZ: 15, focusX: 1.1, focusY: 0.1, focusZ: 0.55, title: 0, entered: 0, ignition: 0, canopy: 0, launch: 0, cameraBlend: 0 });
+  const travel = useRef({ approach: 0 });
+  const flightTimeline = useRef<gsap.core.Timeline | null>(null);
+  const planetTimeline = useRef<gsap.core.Timeline | null>(null);
   const orbit = useRef<OrbitState>({ theta: 0, phi: Math.PI / 2, distance: 28.5, focusX: 0, focusY: 0, focusZ: -6.1, pointerId: null, lastX: 0, lastY: 0 });
   const pointer = useRef({ x: 0, y: 0 });
   const timeline = useRef<gsap.core.Timeline | null>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const subtitleRef = useRef<HTMLParagraphElement>(null);
   const enterRef = useRef<HTMLButtonElement>(null);
+  const [host, dispatchHost] = useReducer(astronautReducer, initialHostState);
+  const visit = useRef<Visit | null>(null);
+  const [welcomeMessage, setWelcomeMessage] = useState("");
+  const context = hostContext(host);
+  const landing = context.phase === "planet-landing" ? landings[context.planet] : null;
   const [mode, setMode] = useState<"intro" | "explore">("intro");
   const [selected, setSelected] = useState<PlanetDestination | null>(null);
   const [hoveredPlanet, setHoveredPlanet] = useState<string | null>(null);
@@ -428,6 +225,8 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
   const [innovationExperienceActive, setInnovationExperienceActive] = useState(false);
   const [certificationsMounted, setCertificationsMounted] = useState(false);
   const [certificationsActive, setCertificationsActive] = useState(false);
+  const planetExperienceActive = originExperienceActive || nexusExperienceActive ||
+    commandExperienceActive || innovationExperienceActive || certificationsActive;
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -450,7 +249,15 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
       .fromTo(enterRef.current, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.9, ease: "power2.out" }, 6.8);
     sequence.play();
     if (media.matches) sequence.progress(1);
-    return () => { sequence.kill(); timeline.current = null; };
+    const updateMotion = () => setReducedMotion(media.matches);
+    media.addEventListener("change", updateMotion);
+    return () => {
+      media.removeEventListener("change", updateMotion);
+      sequence.kill();
+      flightTimeline.current?.kill();
+      planetTimeline.current?.kill();
+      timeline.current = null;
+    };
   }, []);
 
   const skipIntro = () => {
@@ -459,25 +266,35 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
 
   const enterUniverse = () => {
     if (transitioning || mode === "explore") return;
+    const greeting = visit.current ? "returning" : recordUniverseEntry();
+    visit.current = greeting;
+    dispatchHost({ phase: "welcoming", visit: greeting });
+    setWelcomeMessage(greetings[greeting]);
     setTransitioning(true);
-    gsap.killTweensOf(orbit.current);
-    Object.assign(orbit.current, { theta: 0, phi: Math.PI / 2, distance: 6.3, focusX: 0, focusY: 0, focusZ: -6.1 });
+    skipIntro();
     setSelected(null);
     setMode("explore");
-    gsap.to(orbit.current, {
-      distance: 28.5,
-      duration: reducedMotion ? 0.01 : 3.6,
-      ease: "power3.inOut",
+    Object.assign(orbit.current, { theta: 0.04, phi: Math.PI / 2, distance: 11, focusX: 0, focusY: 0, focusZ: -6.1 });
+    const launch = gsap.timeline({
+      onComplete: () => {
+        dispatchHost({ phase: "welcome-ended" });
+        setTransitioning(false);
+      },
     });
-    gsap.to(progress.current, {
-      entered: 1, shipZ: -14, stars: 1, galaxy: 1,
-      duration: reducedMotion ? 0.01 : 3.6,
-      ease: "power3.inOut",
-      onComplete: () => setTransitioning(false),
-    });
+    flightTimeline.current = launch;
+    launch
+      .to(progress.current, { ignition: 1, duration: 0.65, ease: "power2.out" }, 0)
+      .to(progress.current, { canopy: 1, duration: 0.85, ease: "power2.inOut" }, 0.35)
+      .to(progress.current, { launch: 1, duration: 2.35, ease: "power2.inOut" }, 1.05)
+      .to(progress.current, { cameraBlend: 1, entered: 1, shipZ: -14, duration: 2.8, ease: "power2.inOut" }, 1.5)
+      .to(orbit.current, { distance: 28.5, duration: 2.75, ease: "power2.inOut" }, 1.5);
+    if (reducedMotion) launch.progress(1);
   };
 
   const selectPlanet = (planet: PlanetDestination) => {
+    if (transitioning || planetExperienceActive || mode !== "explore") return;
+    dispatchHost({ phase: "planet-landing", planet: planet.type });
+    setWelcomeMessage("");
     setSelected(planet);
     const isOrigin = planet.id === "origin";
     if (isOrigin) {
@@ -501,15 +318,21 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     }
     const isCertifications = planet.id === "certifications";
     if (isCertifications) { setCertificationsMounted(true); setCertificationsActive(false); }
+    planetTimeline.current?.kill();
     gsap.killTweensOf(orbit.current);
-    gsap.to(orbit.current, {
+    const duration = reducedMotion ? 0.01 : 1.8;
+    orbit.current.pointerId = null;
+    const landingFlight = gsap.timeline();
+    planetTimeline.current = landingFlight;
+    landingFlight.to(travel.current, { approach: 1, duration, ease: "power2.inOut" }, 0);
+    landingFlight.to(orbit.current, {
       theta: 0,
       phi: 1.36,
       distance: 4.6,
       focusX: planet.position[0],
       focusY: planet.position[1],
       focusZ: planet.position[2],
-      duration: reducedMotion ? 0.01 : 1.8,
+      duration,
       ease: "power3.inOut",
       onComplete: () => {
         if (isOrigin) setOriginExperienceActive(true);
@@ -518,10 +341,11 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
         if (isInnovation) setInnovationExperienceActive(true);
         if (isCertifications) setCertificationsActive(true);
       },
-    });
+    }, 0);
   };
 
   const returnToGalaxy = () => {
+    dispatchHost({ phase: "exploring" });
     setSelected(null);
     setHoveredPlanet(null);
     setOriginExperienceActive(false);
@@ -529,30 +353,66 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     setCommandExperienceActive(false);
     setInnovationExperienceActive(false);
     setCertificationsActive(false);
+    planetTimeline.current?.kill();
     gsap.killTweensOf(orbit.current);
-    gsap.to(orbit.current, {
+    const duration = reducedMotion ? 0.01 : 1.45;
+    const returnFlight = gsap.timeline();
+    planetTimeline.current = returnFlight;
+    returnFlight.to(travel.current, { approach: 0, duration, ease: "power2.inOut" }, 0);
+    returnFlight.to(orbit.current, {
       theta: 0,
       phi: Math.PI / 2,
       distance: 28.5,
       focusX: 0,
       focusY: 0,
       focusZ: -6.1,
-      duration: reducedMotion ? 0.01 : 1.45,
+      duration,
       ease: "power3.inOut",
-    });
+    }, 0);
   };
+
+  const returnToIntro = () => {
+    if (transitioning || planetExperienceActive) return;
+    setTransitioning(true);
+    dispatchHost({ phase: "idle" });
+    setWelcomeMessage("");
+    setSelected(null);
+    setHoveredPlanet(null);
+    planetTimeline.current?.kill();
+    gsap.killTweensOf(orbit.current);
+    const flight = gsap.timeline({ onComplete: () => { setMode("intro"); setTransitioning(false); } });
+    flightTimeline.current = flight;
+    flight
+      .to(travel.current, { approach: 0, duration: 1.7 }, 0)
+      .to(progress.current, { cameraBlend: 0, entered: 0, shipZ: 0.4, duration: 1.85, ease: "power2.inOut" }, 0)
+      .to(progress.current, { launch: 0, duration: 1.95, ease: "power2.inOut" }, 0.15)
+      .to(progress.current, { canopy: 0, ignition: 0, duration: 0.6, ease: "power2.inOut" }, 1.95);
+    if (reducedMotion) flight.progress(1);
+  };
+
+  const onSpeech = (playback: HostSpeech, active: boolean) => {
+    dispatchHost(active ? { phase: "speaking", context, playback } : { phase: "speech-ended", playback });
+  };
+  const companion = (planet: Planet, active: boolean) => active
+    ? <PlanetCompanion key={planet} planet={planet} host={host} pointer={pointer} reducedMotion={reducedMotion} onSpeech={onSpeech} />
+    : undefined;
 
   return (
     <main
       className={`cinematic-shell ${mode === "explore" ? "is-exploring" : ""} ${transitioning ? "is-transitioning" : ""}`}
-      style={{ touchAction: mode === "explore" ? "none" : "auto" }}
+      style={{ touchAction: mode === "explore" && !planetExperienceActive ? "none" : "auto" }}
       onPointerDown={(event) => {
-        if (mode !== "explore" || !(event.target instanceof HTMLCanvasElement)) return;
+        if (mode !== "explore" || transitioning || selected || !(event.target instanceof HTMLCanvasElement)) return;
         orbit.current.pointerId = event.pointerId;
         orbit.current.lastX = event.clientX;
         orbit.current.lastY = event.clientY;
       }}
+      onPointerLeave={() => { pointer.current.x = 0; pointer.current.y = 0; }}
       onPointerMove={(event) => {
+        if (event.pointerType !== "touch") {
+          pointer.current.x = (event.clientX / window.innerWidth - 0.5) * 2;
+          pointer.current.y = (event.clientY / window.innerHeight - 0.5) * 2;
+        }
         if (mode === "explore" && orbit.current.pointerId === event.pointerId) {
           const deltaX = event.clientX - orbit.current.lastX;
           const deltaY = event.clientY - orbit.current.lastY;
@@ -560,28 +420,26 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
           orbit.current.phi = THREE.MathUtils.clamp(orbit.current.phi - deltaY * 0.006, 0.32, Math.PI - 0.32);
           orbit.current.lastX = event.clientX;
           orbit.current.lastY = event.clientY;
-        } else if (mode === "intro") {
-          pointer.current.x = (event.clientX / window.innerWidth - 0.5) * 2;
-          pointer.current.y = (event.clientY / window.innerHeight - 0.5) * 2;
         }
       }}
       onPointerUp={(event) => { if (orbit.current.pointerId === event.pointerId) orbit.current.pointerId = null; }}
       onPointerCancel={(event) => { if (orbit.current.pointerId === event.pointerId) orbit.current.pointerId = null; }}
       onWheel={(event) => {
-        if (mode !== "explore") return;
+        if (mode !== "explore" || transitioning || selected || planetTimeline.current?.isActive()) return;
         gsap.to(orbit.current, { distance: THREE.MathUtils.clamp(orbit.current.distance + event.deltaY * 0.012, 4, 28), duration: 0.22, ease: "power2.out" });
       }}
     >
       <Canvas
         className="cinematic-canvas"
         camera={{ position: [0, 0, 15], fov: 52, near: 0.1, far: 100 }}
-        dpr={[1, 1.5]}
+        dpr={lowQuality ? 1 : [1, 1.5]}
+        frameloop={planetExperienceActive ? "demand" : "always"}
         gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
         shadows={lowQuality ? false : "soft"}
         fallback={<div className="scene-fallback">3D view unavailable. Your portfolio can still be explored with the navigation panel.</div>}
       >
         <Suspense fallback={null}>
-          <Scene progress={progress} pointer={pointer} orbit={orbit} onSelect={selectPlanet} onFocus={setHoveredPlanet} mode={mode} lowQuality={lowQuality} reducedMotion={reducedMotion} />
+          <Scene progress={progress} travel={travel} pointer={pointer} orbit={orbit} onSelect={selectPlanet} onFocus={setHoveredPlanet} mode={mode} host={host} lowQuality={lowQuality} reducedMotion={reducedMotion} />
         </Suspense>
       </Canvas>
 
@@ -614,7 +472,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
           <p className="cinematic-tagline">Explore my world of data, technology and creativity.</p>
           <p className="astronaut-note"><span /> FLIGHT SYSTEMS · ONLINE</p>
       </section>
-      <section className="exploration-hud" aria-label="Galaxy exploration" aria-hidden={mode !== "explore"} inert={mode !== "explore" || transitioning}>
+      <section className="exploration-hud" aria-label="Galaxy exploration" aria-hidden={mode !== "explore" || planetExperienceActive} inert={mode !== "explore" || transitioning || planetExperienceActive}>
           <div className="exploration-heading">
             <p className="cinematic-kicker"><span /> GALAXY NAVIGATION</p>
             <p className="exploration-instruction">DRAG TO ORBIT <i /> SCROLL TO ZOOM</p>
@@ -627,17 +485,10 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
           </nav>
           <div className="selected-destination" aria-live="polite">
             {selected ? <><span>DESTINATION LOCKED</span><b>{selected.label}</b><small>{selected.name}</small><p>{selected.description}</p></> : <><span>SCANNER ACTIVE</span><b>{hoveredPlanet ? destinations.find((planet) => planet.id === hoveredPlanet)?.label : "SELECT A PLANET"}</b><small>{hoveredPlanet ? destinations.find((planet) => planet.id === hoveredPlanet)?.name : "DRAG TO ORBIT · SCROLL TO ZOOM"}</small></>}
+            {landing ? <p>{landing.greeting}</p> : welcomeMessage && <p>{welcomeMessage}</p>}
           </div>
           {selected && <button className="return-button" type="button" onClick={returnToGalaxy}>RETURN TO GALAXY</button>}
-          <button className="return-button return-to-intro" type="button" onClick={() => {
-            if (transitioning) return;
-            setTransitioning(true);
-            setSelected(null);
-            setHoveredPlanet(null);
-            gsap.killTweensOf(orbit.current);
-            gsap.to(orbit.current, { theta: 0.04, distance: 6.3, focusX: 1.1, focusY: 0.1, focusZ: 0.55, duration: reducedMotion ? 0.01 : 1.7, ease: "power2.inOut" });
-            gsap.to(progress.current, { entered: 0, shipZ: 0.4, cameraX: 1.35, cameraY: 0.38, cameraZ: 6.8, focusX: 1.1, focusY: 0.1, focusZ: 0.55, duration: reducedMotion ? 0.01 : 1.7, ease: "power2.inOut", onComplete: () => { setMode("intro"); setTransitioning(false); } });
-          }}>RETURN TO INTRO</button>
+          <button className="return-button return-to-intro" type="button" onClick={returnToIntro}>RETURN TO INTRO</button>
       </section>
 
       {mode === "intro" && !transitioning && (
@@ -650,11 +501,11 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
         <span>SCROLL TO EXPLORE <i /></span>
       </footer>
 
-      {originExperienceMounted && <OriginExperience active={originExperienceActive} onReturn={returnToGalaxy} content={portfolioContent.about} education={portfolioContent.education} />}
-      {nexusExperienceMounted && <NexusExperience active={nexusExperienceActive} onReturn={returnToGalaxy} categories={portfolioContent.skills} />}
-      {commandExperienceMounted && <CommandExperience active={commandExperienceActive} onReturn={returnToGalaxy} experiences={portfolioContent.experience} />}
-      {innovationExperienceMounted && <InnovationExperience active={innovationExperienceActive} onReturn={returnToGalaxy} projects={portfolioContent.projects} />}
-      {certificationsMounted && <CertificationsExperience active={certificationsActive} onReturn={returnToGalaxy} certifications={portfolioContent.certifications ?? []} />}
+      {originExperienceMounted && <OriginExperience active={originExperienceActive} companion={companion("origin", originExperienceActive)} onReturn={returnToGalaxy} content={portfolioContent.about} education={portfolioContent.education} />}
+      {nexusExperienceMounted && <NexusExperience active={nexusExperienceActive} companion={companion("nexus", nexusExperienceActive)} onReturn={returnToGalaxy} categories={portfolioContent.skills} />}
+      {commandExperienceMounted && <CommandExperience active={commandExperienceActive} companion={companion("command", commandExperienceActive)} onReturn={returnToGalaxy} experiences={portfolioContent.experience} />}
+      {innovationExperienceMounted && <InnovationExperience active={innovationExperienceActive} companion={companion("innovation", innovationExperienceActive)} onReturn={returnToGalaxy} projects={portfolioContent.projects} />}
+      {certificationsMounted && <CertificationsExperience active={certificationsActive} companion={companion("certifications", certificationsActive)} onReturn={returnToGalaxy} certifications={portfolioContent.certifications ?? []} />}
     </main>
   );
 }

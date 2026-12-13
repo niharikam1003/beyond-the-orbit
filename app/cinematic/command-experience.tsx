@@ -1,10 +1,12 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { useEffect, useRef, useState } from "react";
 import { commandExperiences } from "./command-content";
 import type { CommandExperienceRecord } from "./command-content";
 
-export function CommandExperience({ active, onReturn, experiences = commandExperiences }: { active: boolean; onReturn: () => void; experiences?: CommandExperienceRecord[] }) {
+export function CommandExperience({ active, onReturn, companion, experiences = commandExperiences }: { active: boolean; onReturn: () => void; companion?: ReactNode; experiences?: CommandExperienceRecord[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
@@ -42,6 +44,7 @@ export function CommandExperience({ active, onReturn, experiences = commandExper
       <div className="command-atmosphere" aria-hidden="true" />
       <header className="command-header">
         <a className="command-wordmark" href="#command-home" aria-label="Command mission control home"><span>C</span> COMMAND / MISSION CONTROL</a>
+        {companion}
         <button className="command-return" type="button" onClick={returnToGalaxy}><span aria-hidden="true">←</span> RETURN TO GALAXY</button>
       </header>
 

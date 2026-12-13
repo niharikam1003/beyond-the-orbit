@@ -1,14 +1,18 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { CertificationRecord } from "../../lib/portfolio/types";
 
 export function CertificationsExperience({
   active,
   onReturn,
+  companion,
   certifications,
 }: {
   active: boolean;
   onReturn: () => void;
+  companion?: ReactNode;
   certifications: CertificationRecord[];
 }) {
   return (
@@ -16,6 +20,7 @@ export function CertificationsExperience({
       <div className="certifications-atmosphere" aria-hidden="true" />
       <header className="certifications-header">
         <a className="certifications-wordmark" href="#certifications-home"><span>C</span> CERTIFICATIONS / CREDENTIALS</a>
+        {companion}
         <button className="certifications-return" type="button" onClick={onReturn}>← RETURN TO GALAXY</button>
       </header>
       <main className="certifications-main" id="certifications-home">

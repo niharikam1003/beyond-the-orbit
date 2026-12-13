@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useMemo, useRef } from "react";
@@ -168,7 +170,7 @@ function OriginWorld() {
   );
 }
 
-export function OriginExperience({ active, onReturn, content = originContent, education = originContent.education }: { active: boolean; onReturn: () => void; content?: PortfolioContent["about"]; education?: PortfolioContent["education"] }) {
+export function OriginExperience({ active, onReturn, companion, content = originContent, education = originContent.education }: { active: boolean; onReturn: () => void; companion?: ReactNode; content?: PortfolioContent["about"]; education?: PortfolioContent["education"] }) {
   const originContent = { ...content, education };
   const safeProfileUrl = (value: string) => /^https?:\/\//i.test(value.trim()) ? value.trim() : `https://${value.trim()}`;
   const contactLinks: Array<{ key: ContactChannel; label: string; value: string; href: string; visible: boolean }> = [
@@ -186,6 +188,7 @@ export function OriginExperience({ active, onReturn, content = originContent, ed
       <div className="origin-scroll">
         <header className="origin-header">
           <a className="origin-wordmark" href="#origin-home" aria-label="Origin home"><span>N</span> ORIGIN / ABOUT ME</a>
+          {companion}
           <button className="origin-return" type="button" onClick={onReturn}><span aria-hidden="true">←</span> RETURN TO GALAXY</button>
         </header>
 
