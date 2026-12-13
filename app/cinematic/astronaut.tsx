@@ -34,7 +34,7 @@ export function Astronaut({ state, pointer, reducedMotion, flight, travel, groun
     const breath = Math.sin(time * 1.65) * motion;
     const launch = flight?.current.launch ?? (grounded ? 1 : 0);
     const jump = Math.sin(Math.PI * launch) * motion;
-    const glide = launch * (travel?.current.approach ?? 0) * motion;
+    const glide = launch * Math.sin(Math.PI * (travel?.current.approach ?? 0)) * motion;
     const gaze = pointer?.current;
     const landing = context.phase === "planet-landing" ? landings[context.planet] : undefined;
     const welcome = context.phase === "welcoming" ? context.visit : undefined;
