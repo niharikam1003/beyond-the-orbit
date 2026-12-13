@@ -789,3 +789,111 @@ h1 { margin: 25px 0 17px; font-size: clamp(48px, 8.3vw, 112px); line-height: .99
   .companion-narration { width: min(220px, 66vw); }
 }
 .companion-caption { max-height: 22vh; overflow-y: auto; }
+
+/* Keep navigation and scanner in a single flow at every viewport height. */
+.cinematic-shell.is-exploring { min-height: 0; height: 100dvh; }
+.cinematic-canvas, .exploration-hud, .cinematic-header, .cinematic-footer { user-select: none; }
+.is-exploring .cinematic-footer { visibility: hidden; }
+.is-exploring.is-transitioning .exploration-hud,
+.exploration-hud[aria-hidden="true"] { opacity: 0; transition-duration: .35s; }
+.orbit-sidebar {
+  position: absolute;
+  inset: 92px auto 24px clamp(20px, 3vw, 48px);
+  width: clamp(220px, 20vw, 292px);
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: clamp(12px, 2vh, 26px);
+}
+.orbit-sidebar > * { position: static; transform: none; width: 100%; min-width: 0; max-width: none; }
+.orbit-sidebar .exploration-instruction { margin-left: 0; font-size: 9px; }
+.orbit-sidebar .selected-destination { gap: 5px; padding: 10px 12px; }
+.orbit-sidebar .selected-destination p { font-size: 13px; line-height: 1.4; }
+.orbit-sidebar .selected-destination small { font-size: 10px; letter-spacing: .04em; }
+.exploration-hud .return-button { font-size: 10px; color: #d1c8df; }
+@media (max-height: 780px) {
+  .orbit-sidebar { top: 86px; gap: 12px; }
+  .orbit-sidebar .planet-navigation-tray { padding: 10px; gap: 2px; }
+  .orbit-sidebar .planet-navigation-tray button { padding-block: 6px; }
+}
+@media (max-width: 760px) {
+  .orbit-sidebar { top: 78px; left: 14px; bottom: 62px; width: min(56vw,225px); justify-content: flex-start; }
+  .orbit-sidebar .planet-navigation-tray { padding: 8px; gap: 2px; }
+  .orbit-sidebar .planet-navigation-tray button { padding: 6px 4px; }
+  .orbit-sidebar .planet-navigation-heading { padding-inline: 2px; letter-spacing: .06em; }
+  .orbit-sidebar .exploration-instruction { display: none; }
+  .orbit-sidebar .selected-destination b { font-size: 14px; overflow-wrap: anywhere; }
+  .orbit-sidebar .selected-destination small { font-size: 9px; }
+  .exploration-hud .return-button { font-size: 9px; right: 14px; bottom: 14px; }
+  .exploration-hud .return-to-intro { left: 14px; right: auto; }
+}
+@media (max-height: 670px) {
+  .orbit-sidebar .exploration-heading, .orbit-sidebar .selected-destination p { display: none; }
+  .orbit-sidebar .planet-navigation-tray button { padding-block: 4px; }
+}
+@media (max-height: 540px) {
+  .is-exploring .cinematic-header, .orbit-sidebar .planet-navigation-planet,
+  .orbit-sidebar .selected-destination small, .orbit-sidebar .selected-destination span { display: none; }
+  .orbit-sidebar { top: 10px; bottom: 8px; gap: 6px; justify-content: flex-start; }
+  .orbit-sidebar .planet-navigation-label { font-size: 11px; }
+  .orbit-sidebar .planet-navigation-tray { padding: 5px; }
+  .orbit-sidebar .planet-navigation-heading { padding-bottom: 3px; }
+  .exploration-hud .return-to-intro { left: auto; right: 14px; }
+  .exploration-hud .return-button:not(.return-to-intro) { bottom: 62px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-shell .exploration-hud, .cinematic-shell [class$="-experience"], .cinematic-shell .is-active { transition: none; }
+}
+.cinematic-shell .planet-label {
+  min-width: 0;
+  width: max-content;
+  max-width: 145px;
+  white-space: normal;
+  transition: opacity .32s, transform .32s;
+}
+.cinematic-shell .planet-label b { font-size: 11px; }
+.cinematic-shell .planet-label small { font-size: 9px; }
+.is-transitioning .planet-label, .has-destination .planet-label,
+.has-destination .cinematic-header { opacity: 0; pointer-events: none; }
+.cinematic-header { transition: opacity .32s; }
+@media (max-width: 760px), (max-aspect-ratio: 117/100) {
+  .cinematic-shell .planet-label { max-width: 100px; gap: 2px; }
+  .cinematic-shell .planet-label b { font-size: 9px; }
+  .cinematic-shell .planet-label small { display: none; }
+  .orbit-sidebar { justify-content: flex-start; }
+}
+@media (max-width: 480px) {
+  .orbit-sidebar .selected-destination p { display: none; }
+  .orbit-sidebar .planet-navigation-label { font-size: 11px; }
+  .orbit-sidebar .planet-navigation-tray button { padding-block: 4px; }
+  .orbit-sidebar .selected-destination { padding: 7px; }
+}
+@media (max-width: 760px) and (max-height: 710px) {
+  .orbit-sidebar .planet-navigation-planet, .orbit-sidebar .selected-destination small,
+  .orbit-sidebar .exploration-heading { display: none; }
+  .orbit-sidebar { gap: 6px; }
+}
+
+/* Reserve a separate row for playback so captions never cover portfolio text. */
+.cinematic-shell header:has(.companion-narration) {
+  height: 198px;
+  padding-bottom: 116px;
+}
+.planet-companion:has(.companion-narration) { position: static; }
+.cinematic-shell .companion-narration {
+  top: 76px;
+  width: min(630px,96vw);
+  padding: 6px 10px;
+  gap: 3px;
+  text-align: center;
+  background: #100c1c;
+}
+.companion-controls { justify-content: center; }
+.cinematic-shell .companion-caption { max-height: 38px; }
+header:has(.companion-narration) ~ :is(.innovation-main,.command-main,.nexus-main) { top: 198px; }
+@media (max-width: 620px) {
+  .cinematic-shell .companion-narration { top: 66px; padding: 6px 3px; }
+  .cinematic-shell .companion-controls button { font-size: 11px; min-width: 32px; min-height: 34px; padding-inline: 5px; }
+  .cinematic-shell .companion-controls { gap: 3px; }
+  .cinematic-shell .companion-caption { max-height: 51px; font-size: 12px; }
+}

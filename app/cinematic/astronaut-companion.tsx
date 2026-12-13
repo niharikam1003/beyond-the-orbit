@@ -33,24 +33,25 @@ export function AstronautFlight({ ship, flight, travel, pointer, host, reducedMo
     const height = Math.tan(THREE.MathUtils.degToRad(26)) * depth;
     const width = height * size.width / size.height;
     const compact = size.width < 700;
-    motion.cockpit.set(0, 0.2, 0.19);
+    motion.cockpit.set(0, 0.193, 0.19);
     ship.current.localToWorld(motion.cockpit);
     ship.current.getWorldQuaternion(motion.shipRotation);
     const yaw = compact ? -0.18 : -0.24;
     motion.euler.set(0.06 * approach, yaw - approach * 0.48, Math.sin(time * 0.8) * 0.09 + approach * 0.23);
     motion.bank.setFromEuler(motion.euler);
     motion.face.copy(camera.quaternion).multiply(motion.bank);
-    motion.target.set(width * (compact ? 0.64 : 0.74) - approach * width * 0.14,
-      height * (compact ? -0.16 : -0.46) + Math.sin(time * 1.2) * 0.055 + approach * 0.21, -depth)
+    motion.target.set(width * (compact ? 0.74 : 0.81) - approach * width * 0.14,
+      height * (compact ? -0.075 : -0.44) + Math.sin(time * 1.2) * 0.055 + approach * 0.21, -depth)
       .applyQuaternion(camera.quaternion).add(camera.position);
-    motion.arc.set(-0.18, 1.22, 0.42).multiplyScalar(reducedMotion ? 0 : Math.sin(Math.PI * launch)).applyQuaternion(motion.shipRotation);
+    motion.arc.set(-0.23, 1.52 - launch * .87, .92).multiplyScalar(reducedMotion ? 0 : Math.sin(Math.PI * launch)).applyQuaternion(motion.shipRotation);
     actor.current.position.copy(motion.cockpit).lerp(motion.target, launch).add(motion.arc);
     actor.current.quaternion.copy(motion.shipRotation).slerp(motion.face, launch);
-    actor.current.scale.setScalar(THREE.MathUtils.lerp(shipScale * 0.45, compact ? 0.24 : 0.30, launch));
+    actor.current.scale.setScalar(THREE.MathUtils.lerp(shipScale * 0.46, compact ? 0.218 : 0.36, launch));
   });
   return (
     <group ref={actor}>
       <pointLight position={[0, 1, 2.5]} color="#dfd1ff" intensity={3} distance={3} />
+      <pointLight position={[-1, 1, -1]} color="#ac77ff" intensity={1.3} distance={2.5} />
       <Astronaut state={host} pointer={pointer} reducedMotion={reducedMotion} flight={flight} travel={travel} />
     </group>
   );
@@ -66,8 +67,9 @@ export function PlanetCompanion({ host, pointer, planet, reducedMotion, onSpeech
   return (
     <aside className="planet-companion" aria-label="Astronaut companion">
       <div className="companion-model" aria-hidden="true">
-        <Canvas camera={{ position: [0, 0.04, 2.3], fov: 53 }} dpr={1} frameloop={reducedMotion ? "demand" : "always"} gl={{ alpha: true, antialias: true }} fallback={<span>◉</span>}>
-          <ambientLight intensity={1.55} />
+        <Canvas camera={{ position: [0, -0.065, 2.28], fov: 53 }} dpr={[1, 2]} frameloop={reducedMotion ? "demand" : "always"} gl={{ alpha: true, antialias: true }} fallback={<span>◉</span>}>
+          <ambientLight intensity={1.65} />
+          <directionalLight position={[-3, 1, -2]} color="#b575ff" intensity={4} />
           <directionalLight position={[2, 3, 4]} intensity={2.5} color="#e7d6ff" />
           <Astronaut state={host} pointer={pointer} reducedMotion={reducedMotion} grounded />
         </Canvas>

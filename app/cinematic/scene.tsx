@@ -17,6 +17,7 @@ import { NebulaVoyager, type VoyagerFlight } from "./nebula-voyager";
 import { astronautReducer, greetings, hostContext, initialHostState, landings, recordUniverseEntry, type HostState, type HostSpeech, type Planet, type Visit } from "./astronaut-controller";
 
 type FlightProgress = VoyagerFlight & {
+  orbitTime: number;
   cameraBlend: number;
   stars: number;
   galaxy: number;
@@ -155,6 +156,7 @@ function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, 
   const lookAt = useRef(new THREE.Vector3());
   useFrame((_, delta) => {
     const p = progress.current;
+    if (!reducedMotion) p.orbitTime += Math.min(delta,.05) * 1000 * p.entered * (1 - travel.current.approach);
     introPosition.current.set(p.cameraX + pointer.current.x * 0.48, p.cameraY - pointer.current.y * 0.32, p.cameraZ);
     introFocus.current.set(p.focusX, p.focusY, p.focusZ);
     if (mode === "explore") {
@@ -171,7 +173,7 @@ function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, 
       desired.current.copy(introPosition.current);
       lookAt.current.copy(introFocus.current);
     }
-    camera.position.lerp(desired.current, reducedMotion ? 1 : 1 - Math.exp(-delta * 5));
+    camera.position.lerp(desired.current, reducedMotion ? 1 : 1 - Math.exp(-delta * (mode === "explore" ? 10 : 6)));
     camera.lookAt(lookAt.current);
   });
   return (
@@ -194,7 +196,7 @@ function Scene({ progress, pointer, orbit, onSelect, onFocus, mode, lowQuality, 
 }
 
 export default function CinematicIntro({ portfolioContent }: { portfolioContent: PortfolioContent }) {
-  const progress = useRef<FlightProgress>({ stars: 0, galaxy: 0, shipZ: -25, cameraX: 0, cameraY: 0, cameraZ: 15, focusX: 1.1, focusY: 0.1, focusZ: 0.55, title: 0, entered: 0, ignition: 0, canopy: 0, launch: 0, cameraBlend: 0 });
+  const progress = useRef<FlightProgress>({ orbitTime: 0, stars: 0, galaxy: 0, shipZ: -25, cameraX: 0, cameraY: 0, cameraZ: 15, focusX: 1.1, focusY: 0.1, focusZ: 0.55, title: 0, entered: 0, ignition: 0, canopy: 0, launch: 0, cameraBlend: 0 });
   const travel = useRef({ approach: 0 });
   const flightTimeline = useRef<gsap.core.Timeline | null>(null);
   const planetTimeline = useRef<gsap.core.Timeline | null>(null);
@@ -274,7 +276,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     skipIntro();
     setSelected(null);
     setMode("explore");
-    Object.assign(orbit.current, { theta: 0.04, phi: Math.PI / 2, distance: 11, focusX: 0, focusY: 0, focusZ: -6.1 });
+    Object.assign(orbit.current, { theta: 0, phi: Math.PI / 2, distance: 11, focusX: 0, focusY: 0, focusZ: -6.1 });
     const launch = gsap.timeline({
       onComplete: () => {
         dispatchHost({ phase: "welcome-ended" });
@@ -284,15 +286,15 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     flightTimeline.current = launch;
     launch
       .to(progress.current, { ignition: 1, duration: 0.65, ease: "power2.out" }, 0)
-      .to(progress.current, { canopy: 1, duration: 0.85, ease: "power2.inOut" }, 0.35)
-      .to(progress.current, { launch: 1, duration: 2.35, ease: "power2.inOut" }, 1.05)
-      .to(progress.current, { cameraBlend: 1, entered: 1, shipZ: -14, duration: 2.8, ease: "power2.inOut" }, 1.5)
-      .to(orbit.current, { distance: 28.5, duration: 2.75, ease: "power2.inOut" }, 1.5);
+      .to(progress.current, { canopy: 1, duration: 0.95, ease: "sine.inOut" }, 0.35)
+      .to(progress.current, { launch: 1, duration: 2.45, ease: "sine.inOut" }, 1.18)
+      .to(progress.current, { cameraBlend: 1, entered: 1, shipZ: -14, duration: 2.65, ease: "sine.inOut" }, 1.95)
+      .to(orbit.current, { distance: 28.5, duration: 2.8, ease: "sine.inOut" }, 1.8);
     if (reducedMotion) launch.progress(1);
   };
 
   const selectPlanet = (planet: PlanetDestination) => {
-    if (transitioning || planetExperienceActive || mode !== "explore") return;
+    if (selected || transitioning || planetExperienceActive || mode !== "explore") return;
     dispatchHost({ phase: "planet-landing", planet: planet.type });
     setWelcomeMessage("");
     setSelected(planet);
@@ -320,11 +322,12 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     if (isCertifications) { setCertificationsMounted(true); setCertificationsActive(false); }
     planetTimeline.current?.kill();
     gsap.killTweensOf(orbit.current);
-    const duration = reducedMotion ? 0.01 : 1.8;
+    const duration = reducedMotion ? 0.01 : 1.95;
+    orbit.current.theta = Math.atan2(Math.sin(orbit.current.theta), Math.cos(orbit.current.theta));
     orbit.current.pointerId = null;
     const landingFlight = gsap.timeline();
     planetTimeline.current = landingFlight;
-    landingFlight.to(travel.current, { approach: 1, duration, ease: "power2.inOut" }, 0);
+    landingFlight.to(travel.current, { approach: 1, duration, ease: "sine.inOut" }, 0);
     landingFlight.to(orbit.current, {
       theta: 0,
       phi: 1.36,
@@ -333,7 +336,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
       focusY: planet.position[1],
       focusZ: planet.position[2],
       duration,
-      ease: "power3.inOut",
+      ease: "power1.inOut",
       onComplete: () => {
         if (isOrigin) setOriginExperienceActive(true);
         if (isNexus) setNexusExperienceActive(true);
@@ -358,7 +361,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     const duration = reducedMotion ? 0.01 : 1.45;
     const returnFlight = gsap.timeline();
     planetTimeline.current = returnFlight;
-    returnFlight.to(travel.current, { approach: 0, duration, ease: "power2.inOut" }, 0);
+    returnFlight.to(travel.current, { approach: 0, duration, ease: "sine.inOut" }, 0);
     returnFlight.to(orbit.current, {
       theta: 0,
       phi: Math.PI / 2,
@@ -367,7 +370,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
       focusY: 0,
       focusZ: -6.1,
       duration,
-      ease: "power3.inOut",
+      ease: "power1.inOut",
     }, 0);
   };
 
@@ -399,7 +402,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
 
   return (
     <main
-      className={`cinematic-shell ${mode === "explore" ? "is-exploring" : ""} ${transitioning ? "is-transitioning" : ""}`}
+      className={`cinematic-shell ${selected ? "has-destination" : ""} ${mode === "explore" ? "is-exploring" : ""} ${transitioning ? "is-transitioning" : ""}`}
       style={{ touchAction: mode === "explore" && !planetExperienceActive ? "none" : "auto" }}
       onPointerDown={(event) => {
         if (mode !== "explore" || transitioning || selected || !(event.target instanceof HTMLCanvasElement)) return;
@@ -434,7 +437,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
         camera={{ position: [0, 0, 15], fov: 52, near: 0.1, far: 100 }}
         dpr={lowQuality ? 1 : [1, 1.5]}
         frameloop={planetExperienceActive ? "demand" : "always"}
-        gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
+        gl={{ antialias: !lowQuality, alpha: false, powerPreference: "high-performance" }}
         shadows={lowQuality ? false : "soft"}
         fallback={<div className="scene-fallback">3D view unavailable. Your portfolio can still be explored with the navigation panel.</div>}
       >
@@ -473,13 +476,14 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
           <p className="astronaut-note"><span /> FLIGHT SYSTEMS · ONLINE</p>
       </section>
       <section className="exploration-hud" aria-label="Galaxy exploration" aria-hidden={mode !== "explore" || planetExperienceActive} inert={mode !== "explore" || transitioning || planetExperienceActive}>
+        <div className="orbit-sidebar">
           <div className="exploration-heading">
             <p className="cinematic-kicker"><span /> GALAXY NAVIGATION</p>
             <p className="exploration-instruction">DRAG TO ORBIT <i /> SCROLL TO ZOOM</p>
           </div>
           <nav className="planet-navigation-tray" aria-label="Portfolio sections">
             <span className="planet-navigation-heading">EXPLORE MY UNIVERSE</span>
-            {destinations.map((planet, index) => <button type="button" key={planet.id} className={selected?.id === planet.id ? "is-active" : ""} onClick={() => selectPlanet({ ...planet, position: planetPositionAt(planet) })} aria-current={selected?.id === planet.id ? "page" : undefined}>
+            {destinations.map((planet, index) => <button type="button" key={planet.id} className={selected?.id === planet.id ? "is-active" : ""} onClick={() => selectPlanet({ ...planet, position: planetPositionAt(planet, progress.current.orbitTime, window.innerWidth, window.innerHeight) })} aria-current={selected?.id === planet.id ? "page" : undefined}>
               <span className="planet-navigation-index">0{index + 1}</span><span className="planet-navigation-label">{planet.label}</span><span className="planet-navigation-planet">{planet.name}</span>
             </button>)}
           </nav>
@@ -487,6 +491,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
             {selected ? <><span>DESTINATION LOCKED</span><b>{selected.label}</b><small>{selected.name}</small><p>{selected.description}</p></> : <><span>SCANNER ACTIVE</span><b>{hoveredPlanet ? destinations.find((planet) => planet.id === hoveredPlanet)?.label : "SELECT A PLANET"}</b><small>{hoveredPlanet ? destinations.find((planet) => planet.id === hoveredPlanet)?.name : "DRAG TO ORBIT · SCROLL TO ZOOM"}</small></>}
             {landing ? <p>{landing.greeting}</p> : welcomeMessage && <p>{welcomeMessage}</p>}
           </div>
+        </div>
           {selected && <button className="return-button" type="button" onClick={returnToGalaxy}>RETURN TO GALAXY</button>}
           <button className="return-button return-to-intro" type="button" onClick={returnToIntro}>RETURN TO INTRO</button>
       </section>

@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export type PlanetProgress = { entered: number };
+export type PlanetProgress = { entered: number; orbitTime: number };
 
 export type PlanetDestination = {
   id: string;
@@ -34,12 +34,27 @@ export const destinations: PlanetDestination[] = [
   { id: "certifications", name: "CERTIFICATIONS", label: "CERTIFICATIONS", description: "Credentials earned along the way.", type: "certifications", color: "#cbb9ed", position: [0, 0.7, ORBIT_CENTER_Z], size: 1.34, rotation: 0.09, orbitSpeed: 0.021, orbitInclination: 1.62, orbitOffset: 1.25, orbitShape: 0.63, orbitRadius: 21 },
 ];
 
-export function planetPositionAt(planet: PlanetDestination, time = performance.now()) {
-  const angle = planet.orbitOffset + time * 0.001 * planet.orbitSpeed;
+// Use the same responsive orbit coordinates for the camera and the rendered planet.
+// The left side stays clear for navigation and the lower right for the guide.
+const framing = {
+  origin:         [[-.23,-.16],[-.58,-.43]],
+  nexus:          [[ .06, .34],[ .57, .58]],
+  command:        [[-.26, .52],[ .57, .23]],
+  innovation:     [[ .36,-.33],[-.05,-.65]],
+  certifications: [[ .56, .24],[ .34,-.38]],
+} as const;
+
+export function planetPositionAt(planet: PlanetDestination, time: number, width: number, height: number) {
+  const angle = planet.orbitOffset + time * .001 * planet.orbitSpeed;
+  const compact = width <= 760 || width / height < 1.18;
+  const [x,y] = framing[planet.type][compact ? 1 : 0];
+  const z = Math.sin(angle) * planet.orbitRadius * planet.orbitShape * .42;
+  const halfHeight = (28.5 - z) * Math.tan(THREE.MathUtils.degToRad(26));
+  const drift = Math.cos(angle) - Math.cos(planet.orbitOffset);
   return [
-    Math.cos(angle) * planet.orbitRadius,
-    planet.position[1] + Math.sin(angle) * planet.orbitInclination * 0.28,
-    ORBIT_CENTER_Z + Math.sin(angle) * planet.orbitRadius * planet.orbitShape,
+    (x + drift * (compact ? .045 : .105)) * halfHeight * width / height,
+    y * halfHeight + Math.sin(angle) * planet.orbitInclination * .25,
+    ORBIT_CENTER_Z + z,
   ] as [number, number, number];
 }
 
@@ -339,26 +354,15 @@ function Planet({
   const surface = useRef<THREE.Mesh>(null);
   const cloudLayer = useRef<THREE.Mesh>(null);
   const maps = useMemo(() => textureMaps(planet), [planet]);
-  const orbital = useMemo(() => ({
-    radiusX: planet.orbitRadius,
-    radiusZ: planet.orbitRadius * planet.orbitShape,
-    initialY: planet.position[1],
-    phase: planet.orbitOffset,
-  }), [planet]);
   useEffect(() => () => { maps?.color.dispose(); maps?.bump.dispose(); maps?.normal.dispose(); maps?.roughness.dispose(); maps?.clouds?.dispose(); }, [maps]);
-  useFrame((_, delta) => {
+  useFrame(({ size }, delta) => {
     if (!reducedMotion && surface.current) surface.current.rotation.y += delta * planet.rotation;
     if (!reducedMotion && cloudLayer.current) cloudLayer.current.rotation.y -= delta * (planet.type === "origin" ? 0.19 : 0.035);
     if (root.current) {
-      const angle = orbital.phase + (reducedMotion ? 0 : performance.now() * 0.001 * planet.orbitSpeed);
-      root.current.position.set(
-        Math.cos(angle) * orbital.radiusX,
-        orbital.initialY + Math.sin(angle) * planet.orbitInclination * 0.28,
-        ORBIT_CENTER_Z + Math.sin(angle) * orbital.radiusZ,
-      );
+      root.current.position.fromArray(planetPositionAt(planet, progress.current.orbitTime, size.width, size.height));
       const reveal = THREE.MathUtils.smoothstep(progress.current.entered, 0.08, 0.8);
       const targetScale = reveal * planet.size * (hovered ? 1.09 : 1);
-      root.current.scale.setScalar(THREE.MathUtils.damp(root.current.scale.x, targetScale, hovered ? 8 : 3.5, delta));
+      root.current.scale.setScalar(reducedMotion ? targetScale : THREE.MathUtils.damp(root.current.scale.x, targetScale, hovered ? 8 : 3.5, delta));
     }
   });
   return (
@@ -393,9 +397,9 @@ function Planet({
       </group>
       <Atmosphere color={planet.color} strength={hovered ? 1.12 : 0.67} />
       <OrbitalBodies type={planet.type} reducedMotion={reducedMotion} />
-      <Html position={[0, -1.36, 0]} center distanceFactor={13} style={{ pointerEvents: "none" }}>
+      <Html position={[0, -1.36, 0]} center style={{ pointerEvents: "none" }}>
         <span className={`planet-label ${hovered ? "is-hovered" : ""}`}>
-          <b>{planet.label}</b><small>{planet.name}</small>
+          <b>{planet.label}</b>{planet.label !== planet.name && <small>{planet.name}</small>}
           {hovered && <em>{planet.description}</em>}
         </span>
       </Html>
