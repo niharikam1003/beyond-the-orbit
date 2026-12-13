@@ -50,7 +50,7 @@ export function CommandExperience({ active, onReturn, companion, experiences = c
 
       <main className="command-main" id="command-home">
         <div className="command-intro">
-          <p className="command-eyebrow"><i /> PROFESSIONAL JOURNEY <b>03 / 05</b></p>
+          <p className="command-eyebrow"><i /> PROFESSIONAL JOURNEY <b>03 / 06</b></p>
           <h1>PROFESSIONAL <em>JOURNEY</em></h1>
           <p>Mission history, team leadership, and practical work.</p>
         </div>

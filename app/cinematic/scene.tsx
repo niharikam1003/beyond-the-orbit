@@ -10,6 +10,7 @@ import { NexusExperience } from "./nexus-experience";
 import { CommandExperience } from "./command-experience";
 import { InnovationExperience } from "./innovation-experience";
 import type { PortfolioContent } from "../../lib/portfolio/types";
+import { DiscoveryExperience } from "./discovery-experience";
 import { CertificationsExperience } from "./certifications-experience";
 
 import { AstronautFlight, PlanetCompanion } from "./astronaut-companion";
@@ -227,8 +228,10 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
   const [innovationExperienceActive, setInnovationExperienceActive] = useState(false);
   const [certificationsMounted, setCertificationsMounted] = useState(false);
   const [certificationsActive, setCertificationsActive] = useState(false);
+  const [discoveryMounted, setDiscoveryMounted] = useState(false);
+  const [discoveryActive, setDiscoveryActive] = useState(false);
   const planetExperienceActive = originExperienceActive || nexusExperienceActive ||
-    commandExperienceActive || innovationExperienceActive || certificationsActive;
+    commandExperienceActive || innovationExperienceActive || certificationsActive || discoveryActive;
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -318,6 +321,8 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
       setInnovationExperienceMounted(true);
       setInnovationExperienceActive(false);
     }
+    const isDiscovery = planet.id === "discovery";
+    if (isDiscovery) setDiscoveryMounted(true);
     const isCertifications = planet.id === "certifications";
     if (isCertifications) { setCertificationsMounted(true); setCertificationsActive(false); }
     planetTimeline.current?.kill();
@@ -342,6 +347,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
         if (isNexus) setNexusExperienceActive(true);
         if (isCommand) setCommandExperienceActive(true);
         if (isInnovation) setInnovationExperienceActive(true);
+        if (isDiscovery) setDiscoveryActive(true);
         if (isCertifications) setCertificationsActive(true);
       },
     }, 0);
@@ -356,6 +362,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
     setCommandExperienceActive(false);
     setInnovationExperienceActive(false);
     setCertificationsActive(false);
+    setDiscoveryActive(false);
     planetTimeline.current?.kill();
     gsap.killTweensOf(orbit.current);
     const duration = reducedMotion ? 0.01 : 1.45;
@@ -510,6 +517,7 @@ export default function CinematicIntro({ portfolioContent }: { portfolioContent:
       {nexusExperienceMounted && <NexusExperience active={nexusExperienceActive} companion={companion("nexus", nexusExperienceActive)} onReturn={returnToGalaxy} categories={portfolioContent.skills} />}
       {commandExperienceMounted && <CommandExperience active={commandExperienceActive} companion={companion("command", commandExperienceActive)} onReturn={returnToGalaxy} experiences={portfolioContent.experience} />}
       {innovationExperienceMounted && <InnovationExperience active={innovationExperienceActive} companion={companion("innovation", innovationExperienceActive)} onReturn={returnToGalaxy} projects={portfolioContent.projects} />}
+      {discoveryMounted && <DiscoveryExperience active={discoveryActive} onReturn={returnToGalaxy} companion={companion("discovery", discoveryActive)} research={portfolioContent.research ?? []} />}
       {certificationsMounted && <CertificationsExperience active={certificationsActive} companion={companion("certifications", certificationsActive)} onReturn={returnToGalaxy} certifications={portfolioContent.certifications ?? []} />}
     </main>
   );

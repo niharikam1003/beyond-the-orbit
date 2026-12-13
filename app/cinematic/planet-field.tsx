@@ -12,7 +12,7 @@ export type PlanetDestination = {
   name: string;
   label: string;
   description: string;
-  type: "origin" | "nexus" | "innovation" | "command" | "certifications";
+  type: "origin" | "nexus" | "innovation" | "command" | "certifications" | "discovery";
   color: string;
   position: [number, number, number];
   size: number;
@@ -32,16 +32,18 @@ export const destinations: PlanetDestination[] = [
   { id: "command", name: "COMMAND", label: "PROFESSIONAL JOURNEY", description: "Experience, responsibilities, and growth.", type: "command", color: "#f4c86a", position: [0, 5.1, ORBIT_CENTER_Z], size: 1.42, rotation: 0.085, orbitSpeed: -0.031, orbitInclination: 1.3, orbitOffset: 2.7, orbitShape: 0.68, orbitRadius: 18 },
   { id: "innovation", name: "INNOVATION", label: "PROJECTS", description: "Ideas shaped into practical work.", type: "innovation", color: "#ff875b", position: [0, -3.1, ORBIT_CENTER_Z], size: 1.34, rotation: 0.095, orbitSpeed: 0.026, orbitInclination: 1.1, orbitOffset: 5.5, orbitShape: 0.46, orbitRadius: 15 },
   { id: "certifications", name: "CERTIFICATIONS", label: "CERTIFICATIONS", description: "Credentials earned along the way.", type: "certifications", color: "#cbb9ed", position: [0, 0.7, ORBIT_CENTER_Z], size: 1.34, rotation: 0.09, orbitSpeed: 0.021, orbitInclination: 1.62, orbitOffset: 1.25, orbitShape: 0.63, orbitRadius: 21 },
+  { id: "discovery", name: "DISCOVERY", label: "RESEARCH & INNOVATION", description: "Explore the academic research archive.", type: "discovery", color: "#ab76ff", position: [0, -6, ORBIT_CENTER_Z], size: 1.24, rotation: .105, orbitSpeed: .022, orbitInclination: .5, orbitOffset: .55, orbitShape: .4, orbitRadius: 14 },
 ];
 
 // Use the same responsive orbit coordinates for the camera and the rendered planet.
 // The left side stays clear for navigation and the lower right for the guide.
 const framing = {
-  origin:         [[-.23,-.16],[-.58,-.43]],
+  origin:         [[-.23,-.16],[-.625,-.505]],
   nexus:          [[ .06, .34],[ .57, .58]],
   command:        [[-.26, .52],[ .57, .23]],
-  innovation:     [[ .36,-.33],[-.05,-.65]],
-  certifications: [[ .56, .24],[ .34,-.38]],
+  innovation:     [[ .36,-.33],[-.035,-.71]],
+  discovery:      [[ .055,-.49],[-.16,-.26]],
+  certifications: [[ .56, .24],[ .47,-.47]],
 } as const;
 
 export function planetPositionAt(planet: PlanetDestination, time: number, width: number, height: number) {
@@ -52,7 +54,7 @@ export function planetPositionAt(planet: PlanetDestination, time: number, width:
   const halfHeight = (28.5 - z) * Math.tan(THREE.MathUtils.degToRad(26));
   const drift = Math.cos(angle) - Math.cos(planet.orbitOffset);
   return [
-    (x + drift * (compact ? .045 : .105)) * halfHeight * width / height,
+    (x + drift * (compact ? .028 : .105)) * halfHeight * width / height,
     y * halfHeight + Math.sin(angle) * planet.orbitInclination * .25,
     ORBIT_CENTER_Z + z,
   ] as [number, number, number];
@@ -161,6 +163,24 @@ function textureMaps(planet: PlanetDestination): PlanetMaps | null {
       context.strokeStyle = "#ff713d"; context.lineWidth = 2 + random() * 4; context.shadowColor = "#ff3b18"; context.shadowBlur = 12; context.stroke(); context.shadowBlur = 0;
       context.strokeStyle = "#ffd079"; context.lineWidth = 1; context.stroke();
     }
+  } else if (planet.type === "discovery") {
+    base.addColorStop(0, "#dde3ff"); base.addColorStop(.32, "#57429f");
+    base.addColorStop(.58, "#201340"); base.addColorStop(1, "#c9c4ec");
+    context.fillStyle = base;
+    context.fillRect(0,0,canvas.width,canvas.height);
+    const nodes = Array.from({length: 160}, () => [random()*canvas.width, random()*canvas.height]);
+    context.shadowColor = "#9f50ff";
+    context.shadowBlur = 10;
+    for (const [i,[x,y]] of nodes.entries()) {
+      for (const [a,b] of nodes.slice(i+1)) {
+        if (Math.hypot(x-a,y-b) > canvas.width*.093) continue;
+        context.beginPath(); context.moveTo(x,y); context.lineTo(a,b);
+        context.lineWidth = 2; context.strokeStyle = "#b79aff"; context.stroke();
+      }
+      context.beginPath(); context.arc(x,y,i%4 ? 3 : 6,0,Math.PI*2);
+      context.fillStyle = "#faf7ff"; context.fill();
+    }
+    context.shadowBlur = 0;
   } else if (planet.type === "certifications") {
     base.addColorStop(0, "#49405f"); base.addColorStop(0.48, "#282238"); base.addColorStop(1, "#635d79");
     context.fillStyle = base; context.fillRect(0, 0, canvas.width, canvas.height);
@@ -295,6 +315,39 @@ function VolcanicRidges() {
   );
 }
 
+function DiscoveryRings({ reducedMotion }: { reducedMotion: boolean }) {
+  const particles = useRef<THREE.Points>(null);
+  const positions = useMemo(() => {
+    const random = seededRandom("discovery-dust");
+    const xyz = new Float32Array(96 * 3);
+    for (let i=0; i<xyz.length; i+=3) {
+      const radius = 1.18 + random() * .57;
+      const angle = random() * Math.PI * 2;
+      xyz.set([radius*Math.cos(angle), radius*Math.sin(angle), (random()-.5)*.36], i);
+    }
+    return xyz;
+  }, []);
+  useFrame((_,delta) => {
+    if (particles.current && !reducedMotion) particles.current.rotation.z += delta*.115;
+  });
+  return (
+    <group rotation={[1.23, -.18, .3]}>
+      {[1.26,1.48].map((radius,i) => <mesh key={radius}>
+        <torusGeometry args={[radius,i ? .017 : .032,8,96]} />
+        <meshBasicMaterial color={i ? "#e9dbff" : "#a35aff"} toneMapped={false} />
+      </mesh>)}
+      <mesh>
+        <ringGeometry args={[1.19,1.52,96]} />
+        <meshBasicMaterial color="#8330ff" transparent opacity={.32} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+      </mesh>
+      <points ref={particles}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions,3]} /></bufferGeometry>
+        <pointsMaterial color="#d5baff" size={.055} transparent opacity={.88} depthWrite={false} />
+      </points>
+    </group>
+  );
+}
+
 function OrbitalBodies({ type, reducedMotion }: { type: PlanetDestination["type"]; reducedMotion: boolean }) {
   const orbit = useRef<THREE.Group>(null);
   useFrame((_, delta) => { if (orbit.current && !reducedMotion) orbit.current.rotation.y += delta * 0.18; });
@@ -377,7 +430,9 @@ function Planet({
       <group ref={surface}>
         <mesh castShadow receiveShadow>
           <sphereGeometry args={[1, lowQuality ? 32 : 48, lowQuality ? 22 : 32]} />
-          <meshStandardMaterial map={maps?.color} bumpMap={maps?.bump} bumpScale={planet.type === "origin" ? 0.04 : 0.065} normalMap={maps?.normal} normalScale={[0.55, 0.55]} roughnessMap={maps?.roughness} roughness={planet.type === "certifications" ? 0.4 : 0.67} metalness={planet.type === "command" || planet.type === "certifications" ? 0.62 : 0.18} />
+          {planet.type === "discovery" ?
+            <meshStandardMaterial map={maps?.color} emissiveMap={maps?.color} emissive="#c094ff" emissiveIntensity={.92} metalness={.72} roughness={.29} /> :
+            <meshStandardMaterial map={maps?.color} bumpMap={maps?.bump} bumpScale={planet.type === "origin" ? 0.04 : 0.065} normalMap={maps?.normal} normalScale={[0.55, 0.55]} roughnessMap={maps?.roughness} roughness={planet.type === "certifications" ? 0.4 : 0.67} metalness={planet.type === "command" || planet.type === "certifications" ? 0.62 : 0.18} />}
         </mesh>
         {maps?.clouds && <mesh ref={cloudLayer} scale={1.014}><sphereGeometry args={[1, 40, 28]} /><meshStandardMaterial map={maps.clouds} color="#cbdcff" transparent opacity={0.58} depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>}
         {planet.type === "innovation" && <VolcanicRidges />}
@@ -395,11 +450,12 @@ function Planet({
           </>
         )}
       </group>
+      {planet.type === "discovery" && <DiscoveryRings reducedMotion={reducedMotion} />}
       <Atmosphere color={planet.color} strength={hovered ? 1.12 : 0.67} />
       <OrbitalBodies type={planet.type} reducedMotion={reducedMotion} />
       <Html position={[0, -1.36, 0]} center style={{ pointerEvents: "none" }}>
         <span className={`planet-label ${hovered ? "is-hovered" : ""}`}>
-          <b>{planet.label}</b>{planet.label !== planet.name && <small>{planet.name}</small>}
+          <b>{planet.type === "discovery" ? planet.name : planet.label}</b>{planet.type !== "discovery" && planet.label !== planet.name && <small>{planet.name}</small>}
           {hovered && <em>{planet.description}</em>}
         </span>
       </Html>

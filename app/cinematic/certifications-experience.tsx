@@ -25,7 +25,7 @@ export function CertificationsExperience({
       </header>
       <main className="certifications-main" id="certifications-home">
         <div className="certifications-intro">
-          <p className="certifications-eyebrow"><i /> PROFESSIONAL DEVELOPMENT <b>05 / 05</b></p>
+          <p className="certifications-eyebrow"><i /> PROFESSIONAL DEVELOPMENT <b>05 / 06</b></p>
           <h1>CERTIFICATIONS</h1>
           <p>Previously earned credentials. Issue dates do not indicate current validity.</p>
         </div>

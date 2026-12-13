@@ -194,7 +194,7 @@ export function OriginExperience({ active, onReturn, companion, content = origin
 
         <main className="origin-content" id="origin-home">
           <section className="origin-hero" aria-labelledby="origin-title">
-            <p className="origin-eyebrow"><i /> ABOUT ME <b>01 / 05</b></p>
+            <p className="origin-eyebrow"><i /> ABOUT ME <b>01 / 06</b></p>
             <h1 id="origin-title"><span className="origin-section-title">ABOUT ME</span><br /><em>{originContent.name.toUpperCase()}.</em></h1>
             <p className="origin-intro-line">{originContent.introduction}</p>
             <div className="origin-role-list">{originContent.roles.map((role) => <span key={role}>{role}</span>)}</div>

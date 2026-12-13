@@ -50,6 +50,17 @@ async function main() {
   assert.deepEqual((await send("nexus","POST","prompt")).segments,[]);
   assert.deepEqual((await send("nexus","POST","")).segments,["Coding."]);
   assert.equal((await send()).generated,false);
+  content.research = [{title:"Study",summary:"Objective text",tools:"Notebook",
+    details:"Tools: Notebook\nTechnologies: Python\nStatus: In progress\nStudy notes"}];
+  const reading = await send("discovery","GET");
+  assert.deepEqual(reading.segments,["Study.","Status: In progress.","Objective: Objective text.",
+    "Study notes.","Tools used: Notebook.","Technologies: Python."]);
+  assert.deepEqual(await send("discovery"),reading);
+  content.research.push({title:"Second study",summary:"New objective",details:""});
+  assert.ok((await send("discovery","GET")).segments.includes("Second study."));
+  content.research = [];
+  assert.deepEqual((await send("discovery")).segments,[]);
+  assert.equal(calls,0);
   process.env.NARRATION_PRODUCTION_VERIFIED="true";
   for(const [key,value] of Object.entries({OPENAI_MODEL:"unsupported",OPENAI_API_KEY:"",NARRATION_SUPABASE_SECRET:"",
     NARRATION_TOKENS:"3499",NARRATION_USD:"0.000749",NARRATION_INPUT:"100",NARRATION_OUTPUT:"501",NARRATION_ENABLED:"false"})) {

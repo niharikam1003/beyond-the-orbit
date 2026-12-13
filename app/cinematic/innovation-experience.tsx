@@ -161,7 +161,7 @@ export function InnovationExperience({ active, onReturn, companion, projects = i
 
       <main className="innovation-main" id="innovation-home">
         <div className="innovation-intro">
-          <p className="innovation-eyebrow"><i /> PROJECT ARCHIVE <b>04 / 05</b></p>
+          <p className="innovation-eyebrow"><i /> PROJECT ARCHIVE <b>04 / 06</b></p>
           <h1>PROJECTS</h1>
           <p>Selected project work, presented as interactive holographic models.</p>
         </div>

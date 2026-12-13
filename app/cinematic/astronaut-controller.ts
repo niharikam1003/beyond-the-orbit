@@ -62,5 +62,6 @@ export const landings = {
   nexus: { greeting: "Approaching Nexus. Let’s take a look at the tools on board.", nod: 0.1, turn: -0.31, salute: 0.17 },
   command: { greeting: "Approaching Command, the professional journey.", nod: 0.09, turn: 0.04, salute: 0.65 },
   innovation: { greeting: "Approaching Innovation. Let me show you what’s been built.", nod: -0.11, turn: 0.31, salute: 0.46 },
+  discovery: { greeting: "Approaching Discovery. Explore the research archive.", nod: 0.21, turn: 0.18, salute: 0.46 },
   certifications: { greeting: "Approaching Certifications. The flight record is ready.", nod: 0.32, turn: -0.1, salute: 0.32 },
 } satisfies Record<Planet, { greeting: string; nod: number; turn: number; salute: number }>;

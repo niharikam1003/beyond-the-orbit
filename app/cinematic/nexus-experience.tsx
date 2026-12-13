@@ -163,7 +163,7 @@ export function NexusExperience({ active, onReturn, companion, categories = nexu
 
       <main className="nexus-main" id="nexus-home">
         <div className="nexus-intro">
-          <p className="nexus-eyebrow"><i /> KNOWLEDGE SYSTEM <b>02 / 05</b></p>
+          <p className="nexus-eyebrow"><i /> KNOWLEDGE SYSTEM <b>02 / 06</b></p>
           <h1>SKILLS <em>&amp; TECHNOLOGY</em></h1>
           <p>Tools, languages, and methods across my technology orbit.</p>
         </div>
